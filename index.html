@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title id="web-title">Catflix - Miraculous</title>
+    <link rel="icon" href="https://i.ibb.co/7Jpq27Dj/Icon.png" type="image/png">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;500;700&display=swap');
+        
+        :root { --neon-blue: #00f3ff; --neon-pink: #ff00ff; --neon-purple: #8a2be2; --bg: #030305; }
+        body, html { margin: 0; padding: 0; height: 100%; font-family: 'Segoe UI', sans-serif; color: white; overflow: hidden; background-color: #000; }
+
+        /* ====================================================
+           FACHADA: CATFLIX (INTERFAZ ORIGINAL)
+           ==================================================== */
+        #catflix-wrapper {
+            position: relative; z-index: 10; width: 100vw; height: 100vh; overflow-y: auto;
+            background: #111; transform-origin: center center;
+            /* Filtro base para saturar colores y prepararlos para el glitch */
+            filter: saturate(1.2);
+        }
+        #bg-video { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; object-fit: cover; z-index: -2; }
+        .capa-oscura { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.85); z-index: -1; }
+        
+        header { 
+            display: flex; align-items: center; padding: 25px 40px; gap: 30px;
+            background: linear-gradient(90deg, #4a0000, #003300, #555500); 
+            border-bottom: 1px solid rgba(255,255,255,0.2); box-shadow: 0 5px 20px rgba(0,0,0,0.8);
+        }
+        .logo { font-size: 1.8rem; font-weight: 900; letter-spacing: 3px; margin-right: 20px; cursor: crosshair; text-shadow: 2px 2px 0px #000; }
+        header a { color: #fff; text-decoration: none; font-size: 1.1rem; opacity: 0.8; transition: 0.3s; cursor: crosshair; font-weight: bold; }
+        header a:hover { opacity: 1; color: #ff0000; text-shadow: 0 0 10px #ff0000; }
+
+        .contenido-pagina { padding: 40px; }
+        .titulo-seccion { color: #ff0000; margin-bottom: 30px; font-size: 2.5rem; border-left: 5px solid #ff0000; padding-left: 15px; font-weight: 900; text-transform: uppercase; }
+        .flex-container { display: flex; gap: 40px; flex-wrap: wrap; align-items: flex-start; }
+        .portada-temp { width: 300px; border-radius: 10px; box-shadow: 0 15px 40px rgba(0,0,0,0.8); border: 1px solid rgba(255,255,255,0.1); }
+        
+        .lista { flex: 1; min-width: 300px; display: grid; grid-template-rows: repeat(13, auto); grid-auto-flow: column; gap: 8px 20px; }
+        .item { font-size: 1.2rem; cursor: crosshair; background: rgba(0,0,0,0.4); padding: 5px 10px; border-radius: 5px; transition: 0.2s; border: 1px solid transparent; }
+        .item a { color: #ddd; text-decoration: none; transition: 0.3s; pointer-events: none; }
+        .item:hover { background: rgba(255,0,0,0.2); border-color: #ff0000; transform: translateX(10px); }
+        .item:hover a { color: #fff; }
+
+        /* Efecto de Pre-Estallido: Aberración Cromática (RGB Split) */
+        .fatal-error {
+            animation: rgbGlitch 0.15s infinite, screenTear 0.08s infinite;
+        }
+        @keyframes rgbGlitch {
+            0% { text-shadow: -5px 0 #ff0000, 5px 0 #00f3ff; transform: translate(3px, -2px); }
+            50% { text-shadow: 5px 0 #ff0000, -5px 0 #00f3ff; transform: translate(-3px, 3px); filter: contrast(150%) hue-rotate(45deg); }
+            100% { text-shadow: -5px 0 #ff0000, 5px 0 #00f3ff; transform: translate(2px, -3px); }
+        }
+        @keyframes screenTear {
+            0% { clip-path: inset(10% 0 80% 0); }
+            20% { clip-path: inset(80% 0 5% 0); transform: translateX(-10px); }
+            40% { clip-path: inset(40% 0 40% 0); }
+            60% { clip-path: inset(5% 0 90% 0); transform: translateX(10px); }
+            80% { clip-path: inset(60% 0 20% 0); }
+            100% { clip-path: inset(0 0 0 0); }
+        }
+
+        /* ====================================================
+           MOTOR VFX 4K (Canvas)
+           ==================================================== */
+        #vfx-canvas {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: 99999; pointer-events: none;
+            /* Filtro para hacer brillar los destellos */
+            filter: drop-shadow(0 0 10px rgba(0,243,255,0.5));
+        }
+
+        /* ====================================================
+           SISTEMA CENTRAL: HOPEDECK AI (CRT BOOT SEQUENCE)
+           ==================================================== */
+        #hopedeck-interface {
+            display: none; opacity: 0;
+            font-family: 'Rajdhani', sans-serif; 
+            background: var(--bg); 
+            height: 100vh; width: 100vw; position: absolute; top: 0; left: 0; z-index: 1;
+            overflow-y: auto; overflow-x: hidden;
+        }
+
+        /* Scanlines de TV Vieja */
+        #hopedeck-interface::before {
+            content: " "; display: block; position: fixed; top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 999; background-size: 100% 4px, 6px 100%; pointer-events: none;
+        }
+
+        /* Destello Blanco al Encender */
+        .crt-flash {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: #fff; z-index: 10000; pointer-events: none;
+            animation: crtDie 0.8s ease-out forwards;
+        }
+        @keyframes crtDie {
+            0% { opacity: 1; }
+            100% { opacity: 0; display: none; }
+        }
+
+        .crt-boot {
+            display: flex !important;
+            animation: crtTurnOn 1.5s cubic-bezier(0.23, 1, 0.32, 1) forwards;
+        }
+        @keyframes crtTurnOn {
+            0% { opacity: 0; transform: scale(1.2, 0.001); filter: brightness(10) contrast(10) sepia(1); }
+            30% { opacity: 1; transform: scale(1.05, 0.5); filter: brightness(3) contrast(5); }
+            60% { transform: scale(0.98, 1.02); filter: brightness(1.5) contrast(1.5); }
+            100% { opacity: 1; transform: scale(1, 1); filter: none; }
+        }
+
+        .grid-bg-hd { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; opacity: 0.15; 
+            background-image: linear-gradient(var(--neon-purple) 1px, transparent 1px), linear-gradient(90deg, var(--neon-blue) 1px, transparent 1px); 
+            background-size: 50px 50px; z-index: -1; 
+            animation: matrixMove 20s linear infinite;
+        }
+        @keyframes matrixMove { 0% { transform: translateY(0); } 100% { transform: translateY(50px); } }
+        
+        .screen { 
+            display: none; width: 90%; max-width: 500px; background: rgba(5, 5, 10, 0.9); 
+            border: 2px solid var(--neon-blue); padding: 40px; border-radius: 15px; 
+            box-shadow: 0 0 40px rgba(0, 243, 255, 0.2), inset 0 0 20px rgba(255, 0, 255, 0.1); 
+            backdrop-filter: blur(20px); margin: auto; position: relative; top: 50vh; transform: translateY(-50%);
+        }
+        .screen.active { display: block; animation: hologram 0.5s ease-out; }
+        @keyframes hologram { from { opacity: 0; transform: translateY(-30%) scale(0.9); filter: blur(10px); } to { opacity: 1; transform: translateY(-50%) scale(1); filter: blur(0); } }
+        
+        h2 { font-family: 'Orbitron', sans-serif; color: var(--neon-blue); text-transform: uppercase; text-align: center; margin-bottom: 25px; text-shadow: 0 0 15px var(--neon-blue); letter-spacing: 3px; font-weight: 900; }
+        input, select, textarea, button { width: 100%; padding: 15px; margin: 10px 0; background: rgba(0,0,0,0.7); border: 1px solid var(--neon-pink); color: #fff; border-radius: 8px; box-sizing: border-box; font-family: 'Rajdhani', sans-serif; font-size: 1.2rem; transition: 0.3s; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--neon-blue); box-shadow: 0 0 15px var(--neon-blue); background: rgba(0,243,255,0.1); }
+        
+        button { cursor: pointer; background: linear-gradient(45deg, transparent, rgba(0,243,255,0.1)); color: var(--neon-blue); font-weight: bold; text-transform: uppercase; border: 2px solid var(--neon-blue); letter-spacing: 2px; }
+        button:hover { background: var(--neon-blue); color: #000; box-shadow: 0 0 30px var(--neon-blue); transform: scale(1.02); }
+        
+        #media-container { position: fixed; bottom: 30px; left: 30px; width: 150px; height: 150px; z-index: 9999; border: 3px solid var(--neon-pink); border-radius: 50%; overflow: hidden; background: #000; box-shadow: 0 0 30px var(--neon-pink), inset 0 0 20px #000; }
+        #m-img, #m-vid { width: 100%; height: 100%; object-fit: cover; }
+        
+        #dialog-text { min-height: 100px; font-size: 1.4rem; color: #fff; text-shadow: 0 0 10px var(--neon-pink); margin: 20px 0; border-left: 5px solid var(--neon-blue); padding-left: 20px; background: linear-gradient(90deg, rgba(255,0,255,0.1), transparent); }
+
+        .ia-float-btn { position: fixed; bottom: 30px; right: 30px; width: 75px; height: 75px; background: #000; border: 3px solid var(--neon-blue); border-radius: 50%; color: var(--neon-blue); font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 2rem; display: flex; justify-content: center; align-items: center; cursor: pointer; box-shadow: 0 0 25px rgba(0, 243, 255, 0.6); z-index: 10000; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .ia-float-btn:hover { border-color: var(--neon-pink); color: var(--neon-pink); box-shadow: 0 0 40px var(--neon-pink); transform: scale(1.2) rotate(360deg); }
+        .ia-chat-window { position: fixed; bottom: 120px; right: 30px; width: 450px; height: 600px; max-width: 90vw; max-height: 80vh; background: rgba(5, 5, 8, 0.98); border: 2px solid var(--neon-blue); border-radius: 15px; box-shadow: 0 0 50px rgba(0, 243, 255, 0.5); backdrop-filter: blur(25px); z-index: 10000; display: none; overflow: hidden; animation: widgetAppear 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        @keyframes widgetAppear { from { opacity: 0; transform: translateY(50px) scale(0.8); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .ia-chat-window.open { display: block; }
+        .ia-chat-window iframe { width: 100%; height: 100%; border: none; }
+    </style>
+</head>
+<body onclick="triggerNuke(event)">
+
+    <canvas id="vfx-canvas"></canvas>
+
+    <div id="catflix-wrapper">
+        <video autoplay loop muted playsinline id="bg-video">
+            <source src="gif.mp4" type="video/mp4">
+        </video>
+        <div class="capa-oscura"></div>
+
+        <header>
+            <div class="logo">CATFLIX</div>
+            <a>Series</a><a>Películas</a><a>Animes</a>
+        </header>
+
+        <main class="contenido-pagina">
+            <h2 class="titulo-seccion">Miraculous: Temporada 1</h2>
+            <div class="flex-container">
+                <div><img src="https://static.wikia.nocookie.net/miraculousladybug/images/f/f8/MPoster5.jpg/revision/latest?cb=20151210154553&path-prefix=es" class="portada-temp" alt="Portada T1"></div>
+                <div class="lista">
+                    <script>for(let i=1; i<=26; i++) document.write(`<div class="item"><a>Capítulo ${i}</a></div>`);</script>
+                </div>
+            </div>
+        </main>
+        <main class="contenido-pagina">
+            <h2 class="titulo-seccion">Miraculous: Temporada 2</h2>
+            <div class="flex-container">
+                <div><img src="https://images.justwatch.com/poster/329895805/s718/temporada-2.jpg" class="portada-temp" alt="Portada T2"></div>
+                <div class="lista">
+                    <script>for(let i=1; i<=26; i++) document.write(`<div class="item"><a>Capítulo ${i}</a></div>`);</script>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="hopedeck-interface" onclick="event.stopPropagation()">
+        <div class="crt-flash" id="boot-flash"></div>
+        <div class="grid-bg-hd"></div>
+        <div id="media-container">
+            <img id="m-img" src="1.png" style="display:block;">
+            <video id="m-vid" src="gif.mp4" style="display:none;" autoplay muted loop></video>
+        </div>        
+
+        <div id="login" class="screen active">
+            <h2>Inicio de Sesión</h2>
+            <input type="email" id="l-email" placeholder="Correo">
+            <input type="password" id="l-pass" placeholder="Contraseña">
+            <button onclick="showScreen('dashboard')">INICIAR SESIÓN</button>
+            <p onclick="showScreen('registro')" style="text-align:center; cursor:pointer; opacity:0.6; margin-top:20px; font-weight:bold;">SOLICITAR ACCESO</p>
+        </div>
+
+        <div id="registro" class="screen">
+            <h2>NUEVO PROTOCOLO</h2>
+            <input type="text" id="r-nombre" placeholder="Nombre">
+            <input type="text" id="r-apellido" placeholder="Apellido">
+            <input type="tel" id="r-tel" placeholder="Número de Teléfono">
+            <input type="email" id="r-email" placeholder="Correo Electrónico">
+            <select id="r-anio"><option>1er Año</option><option>2do Año</option><option>3er Año</option><option>4to Año</option><option>5to Año</option></select>
+            <input type="password" id="r-pass" placeholder="Contraseña">
+            <button onclick="enviarCodigo()">ENVIAR CÓDIGO DE VERIFICACIÓN</button>
+        </div>
+
+        <div id="verificacion" class="screen">
+            <h2>VERIFICACIÓN DE SEGURIDAD</h2>
+            <input type="text" id="r-codigo" placeholder="INTRODUCE EL CÓDIGO">
+            <button onclick="validarCodigo()">ACTIVAR ACCESO</button>
+        </div>
+
+        <div id="presentacion" class="screen">
+            <h2>Bienvenido a HopeDeck</h2>
+            <div id="dialog-text"></div>
+            <button onclick="siguiente()" id="btn-next" style="display:none;">ACEPTAR</button>
+        </div>
+
+        <div id="dashboard" class="screen">
+            <h2>CENTRO DE MANDO</h2>
+            <button onclick="showScreen('form')" style="padding: 25px; font-size: 1.5rem; border-width: 3px;">INICIALIZAR NUEVA TAREA</button>
+        </div>
+
+        <div id="form" class="screen">
+            <h2>PARÁMETROS DE TAREA</h2>
+            <select id="f-materia"><option>Matemáticas</option><option>GHC</option><option>Arte y Patrimonio</option><option>Química</option><option>Mensaje de Dios</option><option>Inglés</option><option>Grupo de Interes</option><option>Orientación</option></select>
+            <select id="f-pref"><option>App Interactiva (2 - 4$)</option><option>Interfaz Web (2 - 3.5$)</option><option>Híbrido App + Web (3 - 6$)</option></select>
+            <select id="f-tipo" onchange="checkG()"><option>Individual</option><option>Pareja</option><option>Grupal</option></select>
+            <div id="g-extra" style="display:none"><input type="number" id="g-num" placeholder="Número de Agentes" oninput="genCampos()"></div>
+            <div id="campos-g"></div>
+            <textarea id="f-asunto" placeholder="Inserta los detalles tácticos de la investigación..." style="height: 120px; resize: none;"></textarea>
+            <input type="date" id="f-fecha">
+            <button onclick="enviar()">EJECUTAR PROTOCOLO</button>
+        </div>
+
+        <div id="final" class="screen">
+            <h2>¡DATOS RECIBIDOS!</h2>
+            <p style="text-align:center; font-size:1.3rem; color:var(--neon-blue);">La IA ha tomado el control. Su tarea está en proceso.</p>
+            <button onclick="showScreen('dashboard')">VOLVER AL CENTRO DE CREACIÓN</button>
+        </div>
+
+        <div class="ia-float-btn" onclick="toggleIA()">🧠</div>
+        <div class="ia-chat-window" id="iaChatWindow">
+            <iframe src="https://strangeworldsh-mi-ia.hf.space" allow="accelerometer; gyroscope; microphone; clipboard-read; clipboard-write"></iframe>
+        </div>
+    </div>
+
+    <script>
+        // --- LOGICA HOPEDECK ---
+        (function(){ emailjs.init("LdDwSQldvAHnEeMj8"); })();
+        const msgs = ["Analizando biometría... Acceso concedido, Operador.","Mi núcleo está optimizado para generar Tareas y Diapositivas.","Formatos: Software App Interactiva o Sistemas Web alojados.","Todos los datos están encriptados de extremo a extremo.","Preparando el espacio de trabajo... HopeDeck en línea."];
+        let idx = 0, cod = "";
+        
+        setInterval(()=>{ 
+            const img = document.getElementById('m-img'), vid = document.getElementById('m-vid');
+            if(img && vid) { img.style.display = img.style.display==='block'?'none':'block'; vid.style.display = vid.style.display==='block'?'none':'block'; }
+        }, 6000);
+        
+        function showScreen(id){ document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+        
+        // Efecto de máquina de escribir para la presentación
+        function typeWriter(text, elementId, i, cb) {
+            if (i < text.length) {
+                document.getElementById(elementId).innerHTML += text.charAt(i);
+                setTimeout(() => typeWriter(text, elementId, i + 1, cb), 30); // Velocidad de escritura
+            } else if(cb) cb();
+        }
+
+        function siguiente(){ 
+            if(idx < msgs.length){ 
+                document.getElementById('dialog-text').innerHTML = "";
+                document.getElementById('btn-next').style.display = "none";
+                typeWriter(msgs[idx++], 'dialog-text', 0, () => {
+                    document.getElementById('btn-next').style.display = "block";
+                });
+            } else { showScreen('dashboard'); } 
+        }
+
+        function checkG(){ document.getElementById('g-extra').style.display = document.getElementById('f-tipo').value.includes('Grupo') ? 'block' : 'none'; }
+        function genCampos(){ const n = document.getElementById('g-num').value; let c = document.getElementById('campos-g'); c.innerHTML = ""; for(let i=0; i<n; i++) c.innerHTML += `<input type="text" class="int" placeholder="Nombre Agente ${i+1}">`; }
+        async function enviarCodigo(){ cod = Math.floor(1000+Math.random()*9000); await emailjs.send("service_0bhm81r", "template_siexuuh", {email: document.getElementById('r-email').value, codigo: cod}); showScreen('verificacion'); }
+        function validarCodigo(){ 
+            if(document.getElementById('r-codigo').value == cod) {
+                showScreen('presentacion'); 
+                siguiente(); // Inicia auto-typing
+            } else alert("ALERTA: BRECHA DE SEGURIDAD. Código Inválido."); 
+        }
+        async function enviar(){ let ints = ""; document.querySelectorAll('.int').forEach(i => ints += i.value + ", "); await emailjs.send("service_0bhm81r", "template_ww9l6pg", { nombre: document.getElementById('r-nombre').value + " " + document.getElementById('r-apellido').value, telefono: document.getElementById('r-tel').value, email: document.getElementById('r-email').value, anio: document.getElementById('r-anio').value, materia: document.getElementById('f-materia').value, asunto: document.getElementById('f-asunto').value, integrantes: ints, fecha: document.getElementById('f-fecha').value }); showScreen('final'); }
+        function toggleIA() { document.getElementById('iaChatWindow').classList.toggle('open'); }
+
+        // --- MOTOR VFX ULTRA REALISTA ---
+        let sysState = "STANDBY"; 
+        const canvas = document.getElementById('vfx-canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true, alpha: true });
+        
+        let shards = [];
+        let sparks = [];
+        let smoke = [];
+        let texSnapshot = null;
+        let cW, cH;
+
+        function resize() { cW = canvas.width = window.innerWidth; cH = canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize); resize();
+
+        // Audio Glitch + Estallido + Cristal
+        function playNukeAudio() {
+            try {
+                const actx = new (window.AudioContext || window.webkitAudioContext)();
+                
+                // Ruido digital infernal (Glitch)
+                const gOsc = actx.createOscillator(); gOsc.type = 'square'; gOsc.frequency.setValueAtTime(100, actx.currentTime); gOsc.frequency.exponentialRampToValueAtTime(1000, actx.currentTime + 0.1);
+                const gGain = actx.createGain(); gGain.gain.setValueAtTime(0.5, actx.currentTime); gGain.gain.linearRampToValueAtTime(0, actx.currentTime + 0.15);
+                gOsc.connect(gGain); gGain.connect(actx.destination); gOsc.start(); gOsc.stop(actx.currentTime + 0.15);
+
+                // Explosión Sub-Grave
+                setTimeout(() => {
+                    const bOsc = actx.createOscillator(); bOsc.type = 'sine'; bOsc.frequency.setValueAtTime(200, actx.currentTime); bOsc.frequency.exponentialRampToValueAtTime(0.01, actx.currentTime + 1.5);
+                    const bGain = actx.createGain(); bGain.gain.setValueAtTime(1, actx.currentTime); bGain.gain.exponentialRampToValueAtTime(0.01, actx.currentTime + 2.0);
+                    bOsc.connect(bGain); bGain.connect(actx.destination); bOsc.start(); bOsc.stop(actx.currentTime + 2.0);
+
+                    // Ruido blanco fuerte (Impacto cristal)
+                    const bSize = actx.sampleRate * 2; const buf = actx.createBuffer(1, bSize, actx.sampleRate);
+                    const data = buf.getChannelData(0); for (let i = 0; i < bSize; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i/(actx.sampleRate*0.2));
+                    const noise = actx.createBufferSource(); noise.buffer = buf;
+                    const filter = actx.createBiquadFilter(); filter.type = 'highpass'; filter.frequency.value = 4000;
+                    noise.connect(filter); filter.connect(actx.destination); noise.start();
+                }, 150);
+            } catch(e){}
+        }
+
+        // ALGORITMO DE TELARAÑA REALISTA (Spiderweb Glass Pattern)
+        function generateSpiderweb(cx, cy) {
+            const geometry = [];
+            const rings = 8; // Círculos concéntricos
+            const rays = 24;  // Líneas de quiebre
+            
+            let nodes = [];
+            
+            // Generar nodos de intersección (Telaraña distorsionada)
+            for(let r = 0; r <= rings; r++) {
+                let radius = Math.pow(r/rings, 1.5) * Math.max(cW, cH); // No lineal, más denso al centro
+                let ringNodes = [];
+                for(let i = 0; i < rays; i++) {
+                    let angle = (i / rays) * Math.PI * 2;
+                    let angleWobble = angle + (Math.random()-0.5) * 0.2;
+                    let radiusWobble = radius + (Math.random()-0.5) * (radius * 0.2);
+                    if(r===0) { angleWobble = 0; radiusWobble = 0; } // Centro exacto
+                    ringNodes.push({ x: cx + Math.cos(angleWobble)*radiusWobble, y: cy + Math.sin(angleWobble)*radiusWobble });
+                }
+                nodes.push(ringNodes);
+            }
+
+            // Crear polígonos uniendo los nodos
+            for(let r = 0; r < rings; r++) {
+                for(let i = 0; i < rays; i++) {
+                    let nextI = (i+1)%rays;
+                    let p1 = nodes[r][i];
+                    let p2 = nodes[r][nextI];
+                    let p3 = nodes[r+1][nextI];
+                    let p4 = nodes[r+1][i];
+
+                    // Subdividir los cuadriláteros en dos triángulos para más filo
+                    let centerX = (p1.x+p2.x+p3.x+p4.x)/4;
+                    let centerY = (p1.y+p2.y+p3.y+p4.y)/4;
+
+                    createShardFromPoints([p1, p2, p3], cx, cy, geometry);
+                    createShardFromPoints([p1, p3, p4], cx, cy, geometry);
+                }
+            }
+            return geometry;
+        }
+
+        function createShardFromPoints(pts, cx, cy, array) {
+            let bx=0, by=0; pts.forEach(p => { bx+=p.x; by+=p.y; });
+            bx /= pts.length; by /= pts.length;
+
+            if(bx < -cW*0.5 || bx > cW*1.5 || by < -cH*0.5 || by > cH*1.5) return;
+
+            let dist = Math.sqrt((bx-cx)**2 + (by-cy)**2);
+            let push = Math.max(0.5, (cW*0.8 - dist) / (cW*0.8)) * 30; // Explosión ultra violenta
+            let ang = Math.atan2(by-cy, bx-cx);
+
+            let relPts = pts.map(p => ({ x: p.x - bx, y: p.y - by }));
+
+            array.push({
+                pts: relPts,
+                cx: bx, cy: by, z: 0,
+                vx: Math.cos(ang) * push + (Math.random()-0.5)*15,
+                vy: Math.sin(ang) * push + (Math.random()-0.5)*15 - 12, // Gran salto inicial
+                vz: push * 2 + Math.random()*20,
+                rotX: 0, rotY: 0, rotZ: Math.random()*Math.PI*2,
+                vRotX: (Math.random()-0.5)*0.3, vRotY: (Math.random()-0.5)*0.3, vRotZ: (Math.random()-0.5)*0.1,
+                srcX: bx, srcY: by,
+                active: true,
+                history: [] // Para el efecto de estela (Motion blur)
+            });
+        }
+
+        async function triggerNuke(e) {
+            if (sysState !== "STANDBY") return;
+            sysState = "GLITCHING";
+            
+            const impactX = cW / 2; const impactY = cH / 2;
+            const catflix = document.getElementById('catflix-wrapper');
+            
+            // Iniciar Glitch Crítico
+            catflix.classList.add('fatal-error');
+            playNukeAudio(); 
+
+            // Capturar pantalla mientras hace glitch
+            try {
+                texSnapshot = await html2canvas(catflix, { backgroundColor: '#000', scale: window.devicePixelRatio || 1 });
+            } catch(err) { console.warn("Fallback textura"); }
+
+            // Retraso para que el usuario sufra el glitch
+            setTimeout(() => {
+                sysState = "SHATTERED";
+                catflix.style.display = 'none'; 
+                document.title = "[ HopeDeck OS_INITIALIZING ]";
+                
+                // Generar Telaraña Fractal
+                shards = generateSpiderweb(impactX, impactY);
+                
+                // Generar Chispas de Neón
+                for(let i=0; i<250; i++) {
+                    let a = Math.random()*Math.PI*2; let v = Math.random()*45 + 5;
+                    sparks.push({
+                        x: impactX, y: impactY, z: 0,
+                        vx: Math.cos(a)*v, vy: Math.sin(a)*v - 15, vz: Math.random()*30,
+                        life: 1.0, decay: 0.015 + Math.random()*0.02,
+                        color: Math.random() > 0.5 ? '#00f3ff' : '#ff00ff'
+                    });
+                }
+
+                // Generar Humo/Polvo de cristal
+                for(let i=0; i<50; i++) {
+                    let a = Math.random()*Math.PI*2; let v = Math.random()*15;
+                    smoke.push({
+                        x: impactX, y: impactY, r: 10 + Math.random()*40,
+                        vx: Math.cos(a)*v, vy: Math.sin(a)*v,
+                        life: 0.8, decay: 0.005 + Math.random()*0.01
+                    });
+                }
+
+                requestAnimationFrame(vfxLoop);
+
+                // Iniciar HopeDeck OS con retraso
+                setTimeout(() => {
+                    document.title = "HopeDeckAI";
+                    const hd = document.getElementById('hopedeck-interface');
+                    hd.classList.add('crt-boot');
+                    setTimeout(()=> document.getElementById('boot-flash').style.display = 'none', 800);
+                }, 600);
+
+            }, 150); 
+        }
+
+        function vfxLoop() {
+            // Motion Blur Hack: Limpiar con opacidad
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.clearRect(0, 0, cW, cH);
+            
+            let active = false;
+
+            // 1. DIBUJAR HUMO DE CRISTAL (Polvo blanco)
+            ctx.globalCompositeOperation = 'screen';
+            smoke.forEach(s => {
+                if(s.life <= 0) return;
+                active = true;
+                s.x += s.vx; s.y += s.vy; s.r += 2; s.life -= s.decay;
+                
+                let radgrad = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
+                radgrad.addColorStop(0, `rgba(255,255,255,${s.life * 0.3})`);
+                radgrad.addColorStop(1, 'rgba(255,255,255,0)');
+                ctx.fillStyle = radgrad;
+                ctx.fillRect(s.x - s.r, s.y - s.r, s.r*2, s.r*2);
+            });
+
+            // 2. ORDENAR CRISTALES 3D (Z-Index)
+            ctx.globalCompositeOperation = 'source-over';
+            shards.sort((a,b) => a.z - b.z);
+
+            shards.forEach(f => {
+                if(!f.active) return;
+                
+                f.cx += f.vx; f.cy += f.vy; f.z += f.vz;
+                f.vy += 0.9; // Gravedad ultra pesada para cristal real
+                f.rotX += f.vRotX; f.rotY += f.vRotY; f.rotZ += f.vRotZ;
+
+                let fov = 1000;
+                let scaleProj = fov / (fov + f.z);
+                let projX = (f.cx - cW/2) * scaleProj + cW/2;
+                let projY = (f.cy - cH/2) * scaleProj + cH/2;
+
+                if (projY > cH + 800) { f.active = false; return; }
+                active = true;
+
+                ctx.save();
+                ctx.translate(projX, projY);
+                ctx.scale(scaleProj, scaleProj);
+                
+                let cosX = Math.cos(f.rotX), sinX = Math.sin(f.rotX);
+                let cosY = Math.cos(f.rotY), sinY = Math.sin(f.rotY);
+                let cosZ = Math.cos(f.rotZ), sinZ = Math.sin(f.rotZ);
+
+                let projectedPts = [];
+                ctx.beginPath();
+                for(let i=0; i<f.pts.length; i++) {
+                    let pt = f.pts[i];
+                    let x1 = pt.x * cosY - 0 * sinY; let z1 = pt.x * sinY + 0 * cosY;
+                    let y2 = pt.y * cosX - z1 * sinX; let z2 = pt.y * sinX + z1 * cosX;
+                    let x3 = x1 * cosZ - y2 * sinZ; let y3 = x1 * sinZ + y2 * cosZ;
+                    
+                    if(i===0) ctx.moveTo(x3, y3); else ctx.lineTo(x3, y3);
+                    projectedPts.push({x: x3, y: y3});
+                }
+                ctx.closePath();
+                ctx.clip(); 
+
+                // TEXTURA CAPTURADA
+                if(texSnapshot) {
+                    ctx.drawImage(texSnapshot, -f.srcX, -f.srcY, cW, cH);
+                } else {
+                    ctx.fillStyle = '#222'; ctx.fill();
+                }
+
+                // BRILLO ESPECULAR CEGADOR DE CRISTAL
+                let normalFace = Math.abs(cosX * cosY); 
+                if (normalFace > 0.8) {
+                    let glare = (normalFace - 0.8) * 5; // Aumentar intensidad
+                    ctx.fillStyle = `rgba(255, 255, 255, ${glare})`;
+                    ctx.fill();
+                }
+
+                // GROSOR DE VIDRIO VERDE/CIAN
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = `rgba(150, 255, 255, 0.8)`;
+                ctx.stroke();
+
+                ctx.restore();
+
+                // DIBUJAR TRAIL (Estela aberración cromática RGB)
+                if(Math.abs(f.vx) > 5 || Math.abs(f.vy) > 5) {
+                    ctx.save();
+                    ctx.globalCompositeOperation = 'screen';
+                    ctx.beginPath();
+                    projectedPts.forEach((p,i) => { if(i===0) ctx.moveTo(p.x + projX - f.vx*1.5, p.y + projY - f.vy*1.5); else ctx.lineTo(p.x + projX - f.vx*1.5, p.y + projY - f.vy*1.5); });
+                    ctx.closePath();
+                    ctx.fillStyle = 'rgba(255, 0, 0, 0.3)'; // Rojo
+                    ctx.fill();
+                    
+                    ctx.beginPath();
+                    projectedPts.forEach((p,i) => { if(i===0) ctx.moveTo(p.x + projX - f.vx*3, p.y + projY - f.vy*3); else ctx.lineTo(p.x + projX - f.vx*3, p.y + projY - f.vy*3); });
+                    ctx.closePath();
+                    ctx.fillStyle = 'rgba(0, 243, 255, 0.3)'; // Azul
+                    ctx.fill();
+                    ctx.restore();
+                }
+            });
+
+            // 3. RENDERIZAR CHISPAS DE NEÓN CON ESTELAS
+            ctx.globalCompositeOperation = 'screen';
+            ctx.lineWidth = 3;
+            sparks.forEach(p => {
+                if(p.life <= 0) return;
+                active = true;
+                
+                let oldX = p.x, oldY = p.y, oldZ = p.z;
+                
+                p.x += p.vx; p.y += p.vy; p.z += p.vz;
+                p.vy += 0.5; // Gravedad chispas
+                
+                // Rebote en el piso virtual
+                if(p.y > cH && p.vy > 0) { p.y = cH; p.vy *= -0.6; p.vx *= 0.8; }
+                
+                p.life -= p.decay;
+                
+                let scaleProj1 = 800 / (800 + oldZ);
+                let px1 = (oldX - cW/2) * scaleProj1 + cW/2;
+                let py1 = (oldY - cH/2) * scaleProj1 + cH/2;
+
+                let scaleProj2 = 800 / (800 + p.z);
+                let px2 = (p.x - cW/2) * scaleProj2 + cW/2;
+                let py2 = (p.y - cH/2) * scaleProj2 + cH/2;
+
+                ctx.strokeStyle = p.color;
+                ctx.globalAlpha = p.life;
+                ctx.beginPath(); ctx.moveTo(px1, py1); ctx.lineTo(px2, py2); ctx.stroke();
+            });
+            ctx.globalAlpha = 1.0;
+
+            if (active) {
+                requestAnimationFrame(vfxLoop);
+            } else {
+                ctx.clearRect(0,0,cW,cH);
+                document.getElementById('vfx-canvas').style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>
